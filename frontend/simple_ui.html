@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎯 Мониторинг конкурентов</title>
+    <style>
+        :root {
+            --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8;
+            --accent: #06b6d4; --accent-glow: rgba(6, 182, 212, 0.3);
+            --green: #10b981; --yellow: #f59e0b; --red: #ef4444; --purple: #8b5cf6;
+            --gradient: linear-gradient(135deg, #06b6d4, #8b5cf6);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: var(--bg); color: var(--text);
+            min-height: 100vh; padding: 20px;
+        }
+        .app { max-width: 900px; margin: 0 auto; }
+
+        /* Заголовок */
+        .header { text-align: center; margin-bottom: 32px; }
+        .header h1 {
+            font-size: 2rem; background: var(--gradient);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            background-clip: text; margin-bottom: 8px;
+        }
+        .header p { color: var(--muted); font-size: 0.95rem; }
+
+        /* Табы */
+        .tabs { display: flex; gap: 4px; margin-bottom: 24px; flex-wrap: wrap; }
+        .tab-btn {
+            flex: 1; min-width: 150px; padding: 14px 20px; border: none;
+            background: var(--card); color: var(--muted); font-size: 1rem;
+            font-weight: 600; border-radius: 12px 12px 0 0; cursor: pointer;
+            transition: all 0.3s; border-bottom: 3px solid transparent;
+        }
+        .tab-btn:hover { color: var(--text); background: rgba(30, 41, 59, 0.8); }
+        .tab-btn.active {
+            color: var(--accent); background: var(--card);
+            border-bottom-color: var(--accent); box-shadow: 0 -4px 12px var(--accent-glow);
+        }
+
+        /* Контент табов */
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* Карточка формы */
+        .form-card {
+            background: var(--card); padding: 28px; border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+        .form-card label {
+            display: block; color: var(--muted); font-size: 0.9rem;
+            margin-bottom: 8px; font-weight: 500;
+        }
+        .form-card input[type="text"],
+        .form-card textarea {
+            width: 100%; padding: 14px; border: 2px solid rgba(148,163,184,0.2);
+            border-radius: 10px; background: rgba(15, 23, 42, 0.6); color: var(--text);
+            font-size: 1rem; font-family: inherit; transition: border-color 0.3s;
+            margin-bottom: 16px;
+        }
+        .form-card input[type="text"]:focus,
+        .form-card textarea:focus {
+            outline: none; border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+        .form-card textarea { min-height: 150px; resize: vertical; }
+
+        /* Поле имени конкурента */
+        .name-row { display: flex; gap: 12px; margin-bottom: 16px; }
+        .name-row input { flex: 1; }
+
+        /* Кнопка */
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+            width: 100%; padding: 16px 24px; border: none; border-radius: 12px;
+            background: var(--gradient); color: white; font-size: 1.05rem;
+            font-weight: 700; cursor: pointer; transition: all 0.3s;
+            box-shadow: 0 4px 16px rgba(6, 182, 212, 0.3);
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(6, 182, 212, 0.4); }
+        .btn:active { transform: translateY(0); }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+        /* Превью изображения */
+        .image-preview {
+            max-width: 100%; max-height: 300px; border-radius: 10px;
+            margin: 16px 0; display: none; object-fit: contain;
+            border: 2px solid rgba(148,163,184,0.2);
+        }
+
+        /* Результат */
+        .result {
+            margin-top: 24px; padding: 24px; background: var(--card);
+            border-radius: 16px; display: none;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+        .result.show { display: block; animation: fadeIn 0.4s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .result h3 { color: var(--accent); margin-bottom: 16px; }
+
+        /* Ссылка на отчёт */
+        .report-link {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 12px 24px; background: rgba(16, 185, 129, 0.15);
+            color: var(--green); text-decoration: none; border-radius: 10px;
+            font-weight: 600; margin: 12px 0; transition: all 0.3s;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+        .report-link:hover { background: rgba(16, 185, 129, 0.25); }
+
+        /* Оценки */
+        .scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 16px 0; }
+        .score-item {
+            background: rgba(15, 23, 42, 0.6); padding: 14px; border-radius: 10px; text-align: center;
+        }
+        .score-val { font-size: 1.5rem; font-weight: 700; color: var(--accent); }
+        .score-label { color: var(--muted); font-size: 0.8rem; margin-top: 4px; }
+
+        /* Списки */
+        .result-list { list-style: none; padding: 0; }
+        .result-list li {
+            padding: 8px 0; border-bottom: 1px solid rgba(148,163,184,0.1);
+            color: var(--muted);
+        }
+        .result-list li::before { content: "▹ "; color: var(--accent); }
+        .result-list li:last-child { border-bottom: none; }
+
+        /* Спиннер */
+        .spinner {
+            display: inline-block; width: 20px; height: 20px;
+            border: 3px solid rgba(255,255,255,0.3); border-top-color: white;
+            border-radius: 50%; animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Ошибка */
+        .error {
+            padding: 16px; background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 10px;
+            color: var(--red); margin-top: 16px; display: none;
+        }
+        .error.show { display: block; }
+
+        /* Скриншот парсинга */
+        .screenshot-preview {
+            max-width: 100%; max-height: 400px; border-radius: 10px;
+            margin: 16px 0; display: none;
+        }
+
+        /* Адаптивность */
+        @media (max-width: 600px) {
+            .header h1 { font-size: 1.5rem; }
+            .tab-btn { min-width: 100%; border-radius: 10px; border-bottom: 2px solid transparent; }
+            .tab-btn.active { border-bottom-color: var(--accent); }
+            .form-card { padding: 20px; }
+            .scores { grid-template-columns: 1fr 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <!-- Заголовок -->
+        <div class="header">
+            <h1>🎯 Мониторинг конкурентов</h1>
+            <p>AI-анализ на FastAPI + OpenRouter • Ниша: онлайн-курсы</p>
+        </div>
+
+        <!-- Табы -->
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="text">📝 Анализ текста</button>
+            <button class="tab-btn" data-tab="image">🖼️ Анализ изображения</button>
+            <button class="tab-btn" data-tab="parse">🌐 Парсинг сайта</button>
+        </div>
+
+        <!-- Вкладка: Анализ текста -->
+        <div class="tab-content active" id="tab-text">
+            <div class="form-card">
+                <div class="name-row">
+                    <input type="text" id="text-name" placeholder="Имя конкурента (напр. ZeroCoder)" value="ZeroCoder">
+                </div>
+                <label for="text-input">Текст с сайта конкурента:</label>
+                <textarea id="text-input" placeholder="Вставьте описание курсов, цены, отзывы, маркетинговые обещания..."></textarea>
+                <button class="btn" id="text-btn" onclick="analyzeText()">
+                    <span>Проанализировать и сохранить отчёт</span>
+                </button>
+                <div class="error" id="text-error"></div>
+                <div class="result" id="text-result"></div>
+            </div>
+        </div>
+
+        <!-- Вкладка: Анализ изображения -->
+        <div class="tab-content" id="tab-image">
+            <div class="form-card">
+                <div class="name-row">
+                    <input type="text" id="image-name" placeholder="Имя конкурента" value="Конкурент">
+                </div>
+                <label for="image-input">Скриншот сайта:</label>
+                <input type="file" id="image-input" accept="image/*" onchange="previewImage(this)">
+                <img class="image-preview" id="image-preview" alt="Превью">
+                <button class="btn" id="image-btn" onclick="analyzeImage()">
+                    <span>Проанализировать и сохранить отчёт</span>
+                </button>
+                <div class="error" id="image-error"></div>
+                <div class="result" id="image-result"></div>
+            </div>
+        </div>
+
+        <!-- Вкладка: Парсинг сайта -->
+        <div class="tab-content" id="tab-parse">
+            <div class="form-card">
+                <div class="name-row">
+                    <input type="text" id="parse-name" placeholder="Имя конкурента" value="Конкурент">
+                </div>
+                <label for="parse-url">URL сайта конкурента:</label>
+                <input type="text" id="parse-url" placeholder="https://example.com">
+                <button class="btn" id="parse-btn" onclick="parseSite()">
+                    <span>Запарсить и проанализировать</span>
+                </button>
+                <div class="error" id="parse-error"></div>
+                <div class="result" id="parse-result"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API = ''; // тот же хост
+
+        // ── Переключение табов ──
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                btn.classList.add('active');
+                document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+            });
+        });
+
+        // ── Превью изображения ──
+        let imageBase64 = '';
+        function previewImage(input) {
+            const preview = document.getElementById('image-preview');
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = e => {
+                    imageBase64 = e.target.result;
+                    preview.src = imageBase64;
+                    preview.style.display = 'block';
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        // ── Утилиты ──
+        function setLoading(btnId, loading) {
+            const btn = document.getElementById(btnId);
+            if (loading) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner"></span> Обработка...';
+            } else {
+                btn.disabled = false;
+                btn.innerHTML = '<span>Проанализировать и сохранить отчёт</span>';
+            }
+        }
+
+        function showError(id, msg) {
+            const el = document.getElementById(id);
+            let displayMsg = msg;
+            if (msg.includes('403') || msg.includes('prohibited') || msg.includes('Terms Of Service')) {
+                displayMsg = 'OpenRouter заблокировал запрос (403). Попробуйте: 1) Уменьшить изображение 2) Использовать текстовый анализ 3) Проверить API-ключ';
+            }
+            el.textContent = '❌ ' + displayMsg;
+            el.classList.add('show');
+            setTimeout(() => el.classList.remove('show'), 12000);
+        }
+
+        function showResult(id, html) {
+            const el = document.getElementById(id);
+            el.innerHTML = html;
+            el.classList.add('show');
+        }
+
+        function scoreColor(val) {
+            if (val >= 7) return '#10b981';
+            if (val >= 4) return '#f59e0b';
+            return '#ef4444';
+        }
+
+        function renderScores(data) {
+            const labels = {
+                marketing_ethics_score: '🛡️ Этичность',
+                course_format_score: '📚 Формат',
+                employment_support: '💼 Трудоустройство',
+                overall_score: '🎯 Общая',
+            };
+            let html = '<div class="scores">';
+            for (const [key, label] of Object.entries(labels)) {
+                if (data[key] !== undefined) {
+                    const color = scoreColor(data[key]);
+                    html += `<div class="score-item">
+                        <div class="score-val" style="color:${color}">${data[key].toFixed(1)}</div>
+                        <div class="score-label">${label}</div>
+                    </div>`;
+                }
+            }
+            html += '</div>';
+            return html;
+        }
+
+        function renderList(title, items) {
+            if (!items || !items.length) return '';
+            return `<h3>${title}</h3><ul class="result-list">${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
+        }
+
+        // ── Анализ текста ──
+        async function analyzeText() {
+            const text = document.getElementById('text-input').value.trim();
+            const name = document.getElementById('text-name').value.trim() || 'Конкурент';
+            if (!text) return showError('text-error', 'Введите текст для анализа');
+
+            setLoading('text-btn', true);
+            // Сбрасываем предыдущий результат
+            document.getElementById('text-result').classList.remove('show');
+            document.getElementById('text-result').innerHTML = '';
+            document.getElementById('text-error').classList.remove('show');
+
+            try {
+                const res = await fetch(API + '/analyze_text_and_save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text, competitor_name: name })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Ошибка сервера');
+
+                const d = data.data;
+                let html = `<h3>✅ Анализ завершён</h3>`;
+                html += `<a href="${data.download_url}" class="report-link" target="_blank">📥 Скачать HTML-отчёт</a>`;
+                html += renderScores(d);
+                html += renderList('✅ Сильные стороны', d.strengths);
+                html += renderList('⚠️ Слабые стороны', d.weaknesses);
+                html += renderList('💡 Инсайты', d.insights);
+                showResult('text-result', html);
+            } catch (e) {
+                showError('text-error', e.message);
+            } finally {
+                setLoading('text-btn', false);
+            }
+        }
+
+        // ── Анализ изображения ──
+        async function analyzeImage() {
+            const name = document.getElementById('image-name').value.trim() || 'Конкурент';
+            if (!imageBase64) return showError('image-error', 'Выберите изображение');
+
+            setLoading('image-btn', true);
+            document.getElementById('image-result').classList.remove('show');
+            document.getElementById('image-result').innerHTML = '';
+            document.getElementById('image-error').classList.remove('show');
+
+            try {
+                const res = await fetch(API + '/analyze_image_and_save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ image_url: imageBase64, competitor_name: name })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Ошибка сервера');
+
+                const d = data.data;
+                let html = `<h3>✅ Анализ завершён</h3>`;
+                html += `<a href="${data.download_url}" class="report-link" target="_blank">📥 Скачать HTML-отчёт</a>`;
+                html += renderScores(d);
+                html += renderList('✅ Сильные стороны', d.strengths);
+                html += renderList('⚠️ Слабые стороны', d.weaknesses);
+                html += renderList('💡 Инсайты', d.insights);
+                showResult('image-result', html);
+            } catch (e) {
+                showError('image-error', e.message);
+            } finally {
+                setLoading('image-btn', false);
+            }
+        }
+
+        // ── Парсинг сайта ──
+        async function parseSite() {
+            const url = document.getElementById('parse-url').value.trim();
+            const name = document.getElementById('parse-name').value.trim() || 'Конкурент';
+            if (!url) return showError('parse-error', 'Введите URL сайта');
+
+            const btn = document.getElementById('parse-btn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span> Парсинг и анализ...';
+            document.getElementById('parse-result').classList.remove('show');
+            document.getElementById('parse-result').innerHTML = '';
+            document.getElementById('parse-error').classList.remove('show');
+
+            try {
+                const res = await fetch(API + '/parse_and_save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url, competitor_name: name })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Ошибка сервера');
+
+                const d = data.data;
+                let html = `<h3>✅ Парсинг завершён</h3>`;
+                html += `<a href="${data.download_url}" class="report-link" target="_blank">📥 Скачать HTML-отчёт</a>`;
+                html += renderScores(d);
+                html += renderList('✅ Сильные стороны', d.strengths);
+                html += renderList('⚠️ Слабые стороны', d.weaknesses);
+                html += renderList('💡 Инсайты', d.insights);
+                showResult('parse-result', html);
+            } catch (e) {
+                showError('parse-error', e.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<span>Запарсить и проанализировать</span>';
+            }
+        }
+    </script>
+</body>
+</html>
